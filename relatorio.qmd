@@ -1,0 +1,436 @@
+---
+title: "Modelagem do Número de Candidaturas Recebidas por Universidades Americanas (Base College)"
+disciplina: "Estatística Aplicada"
+periodo: "2026.1"
+professores:
+  - "Prof. Gilberto Matos"
+  - "Profa. Amanda Gomes"
+author:
+  - name: "Allan"
+    affiliation: "1"
+  - name: "Vinicius"
+    affiliation: "1"
+  - name: "Peron"
+    affiliation: "1"
+address:
+  - code: "1"
+    address: "Departamento de Ciência da Computação - UFCG"
+abstract: |
+  Analisamos a base `College`, composta por 777 universidades americanas, sob a ótica de um
+  modelo de regressão linear múltipla, utilizando o número de candidaturas recebidas (`Apps`)
+  como variável resposta. A etapa exploratória caracteriza a base, avalia a qualidade dos dados
+  e investiga a distribuição da resposta, correlações, dispersões e possíveis valores atípicos
+  entre as variáveis explicativas candidatas. Em seguida, um modelo inicial é ajustado, sua
+  multicolinearidade é avaliada via VIF e um modelo final é selecionado por critérios de
+  informação (AIC/BIC) e testes F. Por fim, os pressupostos do modelo selecionado são
+  diagnosticados, pontos influentes são investigados, e o modelo é utilizado para gerar
+  previsões acompanhadas de intervalos de confiança e de predição.
+subject-areas:
+  - "estatística aplicada"
+  - "modelagem preditiva"
+keywords:
+  - "regressão linear múltipla"
+  - "multicolinearidade"
+  - "seleção de modelos"
+  - "candidaturas universitárias"
+  - "ensino superior"
+format: modeloufcg-pdf
+bibliography: modeloUFCG.bib
+include-after-body: orientacoes.tex
+jupyter: python3
+---
+
+```{python}
+#| label: setup
+#| include: false
+import numpy as np
+import pandas as pd
+from scipy import stats
+import matplotlib.pyplot as plt
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+from statsmodels.stats.anova import anova_lm
+from IPython.display import Markdown, display
+
+plt.rcParams["figure.dpi"] = 300
+plt.rcParams["axes.grid"] = False
+
+def tabela(df, digitos=2):
+    return Markdown(df.round(digitos).fillna("").to_markdown(index=False))
+
+# NOTA: caminho relativo assume que "03_College.csv" está na mesma pasta que
+# este arquivo (ModeloUFCG-main/python/). Ajustar se o CSV estiver em outro
+# diretório do repositório (ex.: "../dados/03_College.csv").
+dados = pd.read_csv("03_College.csv")
+dados["Private"] = dados["Private"].astype("category")
+variaveis_numericas = dados.select_dtypes(include="number").columns
+
+def vif_manual(exog_df):
+    X = sm.add_constant(exog_df)
+    return pd.Series(
+        [variance_inflation_factor(X.values, i) for i in range(1, X.shape[1])],
+        index=exog_df.columns,
+    )
+
+def envelope_normal(modelo, n_sim=100, seed=1):
+    rng = np.random.default_rng(seed)
+    n = int(modelo.nobs)
+    sigma = np.sqrt(modelo.mse_resid)
+    X = modelo.model.exog
+    ajustados = modelo.fittedvalues
+    sims = np.empty((n_sim, n))
+    for i in range(n_sim):
+        y_sim = ajustados + rng.normal(0, sigma, n)
+        sims[i] = np.sort(sm.OLS(y_sim, X).fit().get_influence().resid_studentized_internal)
+    quantis = stats.norm.ppf((np.arange(1, n + 1) - 0.5) / n)
+    obs = np.sort(modelo.get_influence().resid_studentized_internal)
+    return quantis, obs, np.percentile(sims, 2.5, axis=0), np.percentile(sims, 97.5, axis=0)
+```
+
+# Introdução
+
+Instituições de ensino superior recebem volumes bastante diferentes de candidaturas. Compreender
+como as características das universidades se associam a esse volume pode apoiar a comparação entre
+instituições e a elaboração de previsões. Neste relatório, estudamos a base `College`, composta por
+universidades americanas, com o objetivo de construir um modelo de regressão linear múltipla
+parcimonioso e adequado para explicar o número de candidaturas recebidas por uma instituição.
+
+A variável resposta é `Apps`, o número de candidaturas (inscrições) recebidas pela universidade. As
+variáveis explicativas candidatas descrevem o tipo de instituição (privada ou pública), a
+quantidade de alunos, indicadores do perfil acadêmico dos ingressantes, custos, formação do corpo
+docente, gastos institucionais e taxa de graduação. O restante do relatório está organizado da
+seguinte forma: a Seção de Metodologia descreve as técnicas empregadas; a Seção de Resultados
+apresenta a análise exploratória da base, o ajuste e a seleção do modelo, e o diagnóstico dos
+pressupostos; por fim, a Seção de Previsões ilustra o uso do modelo final para estimar o número de
+candidaturas de novas observações hipotéticas.
+
+# Metodologia
+
+## Modelo de regressão linear múltipla
+
+Ajustamos inicialmente um modelo com as variáveis explicativas candidatas disponíveis na base.
+Como diversas dessas variáveis (por exemplo, indicadores de tamanho da instituição e de custos)
+tendem a ser correlacionadas entre si, avaliamos a multicolinearidade por meio do fator de inflação
+de variância (VIF), usando como referência o limiar informal de 10 [@Kutner2004]. A seleção do
+modelo final combina os critérios AIC [@Akaike1974] e BIC [@Schwarz1978], além de testes F
+aninhados entre modelos candidatos.
+
+## Diagnóstico do modelo
+
+Os pressupostos de linearidade, homocedasticidade e normalidade dos erros são avaliados por meio de
+gráficos de resíduos e de um envelope simulado [@CookWeisberg1982]. Pontos atípicos, de alavanca e
+influentes são identificados via resíduos estudentizados, alavancagem e distância de Cook
+[@Cook1977].
+
+## Inferência preditiva
+
+Por fim, ilustramos a diferença prática entre um intervalo de confiança para o número médio
+esperado de candidaturas e um intervalo de predição para uma nova observação individual.
+
+# Resultados
+
+## Descrição da base de dados
+
+A base possui 777 universidades e 18 variáveis, sendo uma categórica (`Private`) e 17 numéricas. A
+variável resposta `Apps` não possui valores ausentes. As variáveis estão descritas na Tabela
+-@tbl-dicionario.
+
+```{python}
+#| label: tbl-dicionario
+#| tbl-cap: "Dicionário das variáveis da base College."
+dicionario = pd.DataFrame([
+    ("Private", "Universidade privada (Yes) ou pública (No)", "Categórica"),
+    ("Apps", "Número de candidaturas recebidas", "Contagem; resposta"),
+    ("Accept", "Número de candidaturas aceitas", "Contagem"),
+    ("Enroll", "Número de novos alunos matriculados", "Contagem"),
+    ("Top10perc", "Novos alunos no top 10% do ensino médio", "%"),
+    ("Top25perc", "Novos alunos no top 25% do ensino médio", "%"),
+    ("F.Undergrad", "Alunos de graduação em tempo integral", "Contagem"),
+    ("P.Undergrad", "Alunos de graduação em tempo parcial", "Contagem"),
+    ("Outstate", "Mensalidade para alunos de fora do estado", "US$"),
+    ("Room.Board", "Custo de moradia e alimentação", "US$"),
+    ("Books", "Custo estimado com livros", "US$"),
+    ("Personal", "Gasto pessoal estimado", "US$"),
+    ("PhD", "Corpo docente com doutorado", "%"),
+    ("Terminal", "Corpo docente com grau terminal", "%"),
+    ("S.F.Ratio", "Razão aluno/professor", "Razão"),
+    ("perc.alumni", "Ex-alunos que fazem doações", "%"),
+    ("Expend", "Gasto institucional por aluno", "US$"),
+    ("Grad.Rate", "Taxa de graduação", "%"),
+], columns=["Variável", "Descrição", "Unidade/tipo"])
+tabela(dicionario, digitos=0)
+```
+
+### Qualidade dos dados
+
+```{python}
+#| label: tbl-qualidade
+#| tbl-cap: "Verificação de valores ausentes e tipos das variáveis."
+qualidade = pd.DataFrame({
+    "Variável": dados.columns,
+    "Tipo": dados.dtypes.astype(str).values,
+    "Valores ausentes": dados.isna().sum().values,
+})
+tabela(qualidade, digitos=0)
+```
+
+Não há valores ausentes em nenhuma variável. As variáveis de contagem, custos e percentuais também
+não apresentam valores negativos; portanto, não há indício imediato de erro de digitação. A
+variável `Grad.Rate`, no entanto, merece atenção: há `{python} int((dados['Grad.Rate'] > 100).sum())`
+universidade(s) com taxa de graduação acima de 100%, valor tecnicamente impossível.
+
+```{python}
+#| label: tbl-gradrate-outlier
+#| tbl-cap: "Universidade(s) com Grad.Rate acima de 100%."
+tabela(dados.loc[dados["Grad.Rate"] > 100, ["Grad.Rate"]].reset_index().rename(
+    columns={"index": "Linha na base"}
+), digitos=1)
+```
+
+Esse valor deve ser mencionado e investigado antes da modelagem; a decisão de corrigi-lo, mantê-lo
+ou removê-lo cabe à etapa de ajuste do modelo, discutida adiante.
+
+## Análise exploratória
+
+### Estatísticas descritivas
+
+```{python}
+#| label: tbl-descritivas
+#| tbl-cap: "Estatísticas descritivas das variáveis numéricas."
+descritivas = dados[variaveis_numericas].describe().T[
+    ["count", "mean", "std", "min", "25%", "50%", "75%", "max"]
+]
+descritivas.columns = ["n", "Média", "DP", "Mínimo", "Q1", "Mediana", "Q3", "Máximo"]
+tabela(descritivas, digitos=2)
+```
+
+O número de candidaturas apresenta alta dispersão: a mediana
+(`{python} int(dados["Apps"].median())`) é menor que a média
+(`{python} int(round(dados["Apps"].mean()))`), sinal de assimetria à direita. Assim, poucas
+universidades muito grandes recebem um volume de inscrições substancialmente superior ao da
+maioria. Essa característica será relevante na etapa de diagnóstico do modelo.
+
+### Distribuição de candidaturas
+
+```{python}
+#| label: fig-distribuicao-apps
+#| fig-cap: "Distribuição do número de candidaturas recebidas."
+fig, ax = plt.subplots(figsize=(6.5, 3.6))
+ax.hist(dados["Apps"], bins=35, color="#3274a1", edgecolor="white")
+ax.set_xlabel("Candidaturas recebidas (Apps)")
+ax.set_ylabel("Número de universidades")
+plt.tight_layout()
+plt.show()
+```
+
+A Figura -@fig-distribuicao-apps confirma a assimetria à direita já sugerida pelas estatísticas
+descritivas: a maioria das universidades recebe um número relativamente baixo de candidaturas,
+enquanto uma minoria concentra volumes muito elevados.
+
+### Boxplots por tipo de instituição
+
+```{python}
+#| label: fig-boxplot-apps-private
+#| fig-cap: "Distribuição do número de candidaturas por tipo de instituição (privada ou pública)."
+fig, ax = plt.subplots(figsize=(5, 3.2))
+dados.boxplot(column="Apps", by="Private", ax=ax)
+ax.set_title("")
+plt.suptitle("")
+ax.set_xlabel("Instituição privada?")
+ax.set_ylabel("Candidaturas (Apps)")
+plt.tight_layout()
+plt.show()
+```
+
+A Figura -@fig-boxplot-apps-private compara a distribuição de `Apps` entre universidades públicas e
+privadas. A mediana de candidaturas entre as instituições públicas é de
+`{python} int(dados.loc[dados["Private"] == "No", "Apps"].median())`, ante
+`{python} int(dados.loc[dados["Private"] == "Yes", "Apps"].median())` entre as privadas, o que
+sugere que o tipo de instituição pode ser relevante para explicar o volume de candidaturas e é,
+portanto, uma candidata a variável explicativa categórica no modelo inicial.
+
+### Análise de correlação
+
+```{python}
+#| label: tbl-corr-apps
+#| tbl-cap: "Correlação de Pearson entre cada variável numérica candidata e o número de candidaturas (Apps)."
+corr_apps = dados[variaveis_numericas].corr()["Apps"].drop("Apps").sort_values(ascending=False)
+tabela(corr_apps.rename("Correlação com Apps").to_frame(), digitos=3)
+```
+
+```{python}
+#| label: fig-corr-heatmap
+#| fig-cap: "Matriz de correlação de Pearson entre as variáveis numéricas da base College."
+corr = dados[variaveis_numericas].corr()
+fig, ax = plt.subplots(figsize=(7, 6))
+im = ax.imshow(corr, vmin=-1, vmax=1, cmap="RdBu_r")
+ax.set_xticks(range(len(corr.columns)), corr.columns, rotation=90, fontsize=7)
+ax.set_yticks(range(len(corr.columns)), corr.columns, fontsize=7)
+fig.colorbar(im, shrink=0.8)
+plt.tight_layout()
+plt.show()
+```
+
+Entre as variáveis explicativas candidatas, `{python} corr_apps.index[0]` é a que apresenta maior
+correlação linear com `Apps` (r = `{python} float(round(corr_apps.iloc[0], 3))`), seguida por
+`{python} corr_apps.index[1]` (r = `{python} float(round(corr_apps.iloc[1], 3))`). A Tabela
+-@tbl-corr-apps e a Figura -@fig-corr-heatmap também evidenciam correlações fortes entre algumas
+variáveis explicativas entre si (por exemplo, indicadores de tamanho da instituição), o que já é um
+indício de possível multicolinearidade a ser confirmado formalmente pelo VIF na etapa de modelagem.
+
+### Gráficos de dispersão
+
+```{python}
+#| label: fig-dispersao
+#| fig-cap: "Gráficos de dispersão entre Apps e as quatro variáveis mais correlacionadas com Apps."
+top4 = corr_apps.index[:4]
+fig, axes = plt.subplots(2, 2, figsize=(7, 5.5))
+for ax, var in zip(axes.flat, top4):
+    ax.scatter(dados[var], dados["Apps"], alpha=0.4, s=12)
+    ax.set_xlabel(var)
+    ax.set_ylabel("Apps")
+plt.tight_layout()
+plt.show()
+```
+
+A Figura -@fig-dispersao mostra relações aproximadamente lineares e crescentes entre `Apps` e as
+variáveis mais correlacionadas com a resposta, sem indícios evidentes de relações fortemente não
+lineares que exigiriam transformação nesta etapa exploratória.
+
+### Identificação de outliers
+
+```{python}
+#| label: tbl-outliers
+#| tbl-cap: "Contagem de valores atípicos (regra de 1,5×IQR) em Apps e nas variáveis mais correlacionadas com Apps."
+def contagem_outliers_iqr(serie):
+    q1, q3 = serie.quantile([0.25, 0.75])
+    iqr = q3 - q1
+    lim_inf, lim_sup = q1 - 1.5 * iqr, q3 + 1.5 * iqr
+    return int(((serie < lim_inf) | (serie > lim_sup)).sum())
+
+variaveis_interesse = ["Apps"] + list(top4)
+tab_outliers = pd.DataFrame({
+    "Variável": variaveis_interesse,
+    "Nº de outliers (regra 1,5×IQR)": [contagem_outliers_iqr(dados[v]) for v in variaveis_interesse],
+})
+tabela(tab_outliers, digitos=0)
+```
+
+A regra de 1,5×IQR identifica um número não desprezível de valores atípicos em `Apps` e em
+variáveis fortemente associadas a ela, consistente com a assimetria à direita observada na Figura
+-@fig-distribuicao-apps. Esses casos não são removidos nesta etapa exploratória, mas devem ser
+reavaliados como possíveis pontos de alavanca ou influentes durante o diagnóstico do modelo final.
+
+## Modelo inicial
+
+> **[Seção a ser desenvolvida por Vinicius.]** Deve apresentar o ajuste do modelo de regressão
+> linear múltipla inicial com as variáveis explicativas candidatas (justificando quais entram e por
+> quê, com base na análise exploratória acima), a tabela de estimativas dos coeficientes e um
+> comentário sobre o ajuste geral (R² ajustado, sinais dos coeficientes).
+
+```{python}
+#| label: tbl-modelo-inicial
+#| tbl-cap: "Estimativas do modelo inicial."
+#| eval: false
+# Espaço reservado para o ajuste do modelo inicial (Vinicius).
+# Exemplo de estrutura esperada:
+# modelo1 = smf.ols("Apps ~ Accept + Enroll + ...", data=dados).fit()
+# modelo1.summary2().tables[1].round(4)
+```
+
+## Multicolinearidade (VIF)
+
+> **[Seção a ser desenvolvida por Vinicius.]** Deve calcular e apresentar o VIF de cada variável
+> explicativa do modelo inicial (a função utilitária `vif_manual` já está definida no bloco de
+> configuração), discutindo quais variáveis apresentam VIF acima do limiar de referência (10) e as
+> possíveis causas (por exemplo, variáveis de tamanho da instituição correlacionadas entre si,
+> como observado na análise de correlação).
+
+```{python}
+#| label: tbl-vif-inicial
+#| tbl-cap: "Fator de inflação de variância (VIF) das variáveis do modelo inicial."
+#| eval: false
+# Espaço reservado para o cálculo do VIF (Vinicius).
+# Exemplo de estrutura esperada:
+# vif_manual(dados[["Accept", "Enroll", ...]]).rename("VIF").round(2).to_frame()
+```
+
+## Seleção do modelo final
+
+> **[Seção a ser desenvolvida por Vinicius.]** Deve comparar modelos candidatos (retirando
+> variáveis colineares identificadas na seção anterior) por AIC, BIC e teste F, justificando a
+> escolha do modelo final que será utilizado nas Seções de Diagnóstico e Previsões.
+
+```{python}
+#| label: tbl-selecao-final
+#| tbl-cap: "Comparação dos modelos candidatos: ajuste, AIC e BIC."
+#| eval: false
+# Espaço reservado para a seleção do modelo final (Vinicius).
+```
+
+## Diagnóstico dos pressupostos
+
+> **[Seção a ser desenvolvida por Peron.]** Deve avaliar linearidade, homocedasticidade e
+> normalidade dos erros do modelo final selecionado por Vinicius, por meio de gráficos de resíduos
+> (resíduos x ajustados, QQ-plot, escala-localização) e do gráfico de envelope simulado (a função
+> utilitária `envelope_normal` já está definida no bloco de configuração).
+
+```{python}
+#| label: fig-diagnostico-final
+#| fig-cap: "Análise de resíduos do modelo final."
+#| eval: false
+# Espaço reservado para os gráficos de diagnóstico (Peron).
+```
+
+## Pontos influentes
+
+> **[Seção a ser desenvolvida por Peron.]** Deve identificar observações atípicas, de alavanca e
+> influentes (resíduos estudentizados, alavancagem, distância de Cook) no modelo final, discutindo
+> se sua remoção altera de forma relevante as estimativas dos coeficientes.
+
+```{python}
+#| label: tbl-influencia-final
+#| tbl-cap: "Observações atípicas, de alavanca e/ou influentes segundo o modelo final."
+#| eval: false
+# Espaço reservado para a análise de pontos influentes (Peron).
+```
+
+# Previsões
+
+> **[Seção a ser desenvolvida por Peron.]** Deve definir conjuntos hipotéticos de valores das
+> variáveis explicativas do modelo final e utilizá-los para gerar previsões do número de
+> candidaturas (`Apps`).
+
+## Intervalo de confiança para o valor médio esperado
+
+> **[Seção a ser desenvolvida por Peron.]** Intervalo de confiança de 95% para o número médio
+> esperado de candidaturas, com a interpretação prática do intervalo.
+
+```{python}
+#| label: tbl-ic-final
+#| tbl-cap: "Intervalos de confiança de 95% para o número médio esperado de candidaturas."
+#| eval: false
+# Espaço reservado para o intervalo de confiança (Peron).
+```
+
+## Intervalo de predição para uma nova observação
+
+> **[Seção a ser desenvolvida por Peron.]** Intervalo de predição de 95% para uma nova observação
+> individual, com a interpretação prática e a comparação com o intervalo de confiança acima.
+
+```{python}
+#| label: tbl-ip-final
+#| tbl-cap: "Intervalos de predição de 95% para uma nova observação do número de candidaturas."
+#| eval: false
+# Espaço reservado para o intervalo de predição (Peron).
+```
+
+# Conclusão
+
+> **[Seção a ser desenvolvida por Peron.]** Deve sintetizar os principais achados da análise
+> exploratória, do processo de seleção do modelo (incluindo o tratamento da multicolinearidade), do
+> diagnóstico dos pressupostos e da investigação de pontos influentes, encerrando com a
+> interpretação prática das previsões geradas.
+
+# Referências

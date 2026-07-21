@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.ipynb-checkpoints/
+*.aux
+*.log
+*.out
+*.toc
