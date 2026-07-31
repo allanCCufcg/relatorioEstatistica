@@ -38,6 +38,8 @@ format: modeloufcg-pdf
 bibliography: modeloUFCG.bib
 include-after-body: orientacoes.tex
 jupyter: python3
+fig-pos: "H"
+tbl-pos: "H"
 ---
 
 ```{python}
@@ -164,21 +166,12 @@ tabela(dicionario, digitos=0)
 
 ### Qualidade dos dados
 
-```{python}
-#| label: tbl-qualidade
-#| tbl-cap: "Verificação de valores ausentes e tipos das variáveis."
-qualidade = pd.DataFrame({
-    "Variável": dados.columns,
-    "Tipo": dados.dtypes.astype(str).values,
-    "Valores ausentes": dados.isna().sum().values,
-})
-tabela(qualidade, digitos=0)
-```
-
-Não há valores ausentes em nenhuma variável. As variáveis de contagem, custos e percentuais também
-não apresentam valores negativos; portanto, não há indício imediato de erro de digitação. A
-variável `Grad.Rate`, no entanto, merece atenção: há `{python} int((dados['Grad.Rate'] > 100).sum())`
-universidade(s) com taxa de graduação acima de 100%, valor tecnicamente impossível.
+Uma verificação dos tipos de dado e da presença de valores ausentes mostra que não há valores
+ausentes em nenhuma das `{python} int(dados.shape[1])` variáveis. As variáveis de contagem, custos e
+percentuais também não apresentam valores negativos; portanto, não há indício imediato de erro de
+digitação. A variável `Grad.Rate`, no entanto, merece atenção: há
+`{python} int((dados['Grad.Rate'] > 100).sum())` universidade(s) com taxa de graduação acima de 100%,
+valor tecnicamente impossível.
 
 ```{python}
 #| label: tbl-gradrate-outlier
@@ -199,15 +192,15 @@ ou removê-lo cabe à etapa de ajuste do modelo, discutida adiante.
 #| label: tbl-descritivas
 #| tbl-cap: "Estatísticas descritivas das variáveis numéricas."
 descritivas = dados[variaveis_numericas].describe().T[
-    ["count", "mean", "std", "min", "25%", "50%", "75%", "max"]
+    ["mean", "std", "min", "25%", "50%", "75%", "max"]
 ]
-descritivas.columns = ["n", "Média", "DP", "Mínimo", "Q1", "Mediana", "Q3", "Máximo"]
-tabela(descritivas, digitos=2)
+descritivas.columns = ["Média", "DP", "Mínimo", "Q1", "Mediana", "Q3", "Máximo"]
+tabela(descritivas.reset_index().rename(columns={"index": "Variável"}), digitos=2)
 ```
 
 O número de candidaturas apresenta alta dispersão: a mediana
 (`{python} int(dados["Apps"].median())`) é menor que a média
-(`{python} int(round(dados["Apps"].mean()))`), sinal de assimetria à direita. Assim, poucas
+(`{python} float(round(dados["Apps"].mean(), 2))`), sinal de assimetria à direita. Assim, poucas
 universidades muito grandes recebem um volume de inscrições substancialmente superior ao da
 maioria. Essa característica será relevante na etapa de diagnóstico do modelo.
 
@@ -230,6 +223,13 @@ enquanto uma minoria concentra volumes muito elevados.
 
 ### Boxplots por tipo de instituição
 
+A Figura -@fig-boxplot-apps-private compara a distribuição de `Apps` entre universidades públicas e
+privadas. A mediana de candidaturas entre as instituições públicas é de
+`{python} int(dados.loc[dados["Private"] == "No", "Apps"].median())`, ante
+`{python} int(dados.loc[dados["Private"] == "Yes", "Apps"].median())` entre as privadas, o que
+sugere que o tipo de instituição pode ser relevante para explicar o volume de candidaturas e é,
+portanto, uma candidata a variável explicativa categórica no modelo inicial.
+
 ```{python}
 #| label: fig-boxplot-apps-private
 #| fig-cap: "Distribuição do número de candidaturas por tipo de instituição (privada ou pública)."
@@ -243,20 +243,13 @@ plt.tight_layout()
 plt.show()
 ```
 
-A Figura -@fig-boxplot-apps-private compara a distribuição de `Apps` entre universidades públicas e
-privadas. A mediana de candidaturas entre as instituições públicas é de
-`{python} int(dados.loc[dados["Private"] == "No", "Apps"].median())`, ante
-`{python} int(dados.loc[dados["Private"] == "Yes", "Apps"].median())` entre as privadas, o que
-sugere que o tipo de instituição pode ser relevante para explicar o volume de candidaturas e é,
-portanto, uma candidata a variável explicativa categórica no modelo inicial.
-
 ### Análise de correlação
 
 ```{python}
 #| label: tbl-corr-apps
 #| tbl-cap: "Correlação de Pearson entre cada variável numérica candidata e o número de candidaturas (Apps)."
 corr_apps = dados[variaveis_numericas].corr()["Apps"].drop("Apps").sort_values(ascending=False)
-tabela(corr_apps.rename("Correlação com Apps").to_frame(), digitos=3)
+tabela(corr_apps.rename("Correlação com Apps").reset_index().rename(columns={"index": "Variável"}), digitos=3)
 ```
 
 ```{python}
@@ -324,50 +317,196 @@ reavaliados como possíveis pontos de alavanca ou influentes durante o diagnóst
 
 ## Modelo inicial
 
-> **[Seção a ser desenvolvida por Vinicius.]** Deve apresentar o ajuste do modelo de regressão
-> linear múltipla inicial com as variáveis explicativas candidatas (justificando quais entram e por
-> quê, com base na análise exploratória acima), a tabela de estimativas dos coeficientes e um
-> comentário sobre o ajuste geral (R² ajustado, sinais dos coeficientes).
+Antes do ajuste, tratamos dois valores fisicamente impossíveis: o `Grad.Rate` acima de 100%
+identificado na Tabela -@tbl-gradrate-outlier e uma universidade com `PhD` (percentual do corpo
+docente com doutorado) igual a 103%, que não havia sido sinalizada na verificação de qualidade dos
+dados apesar de seguir o mesmo critério. Em ambos os casos trata-se de um único caso e o valor máximo
+teoricamente possível é 100%; truncamos as duas observações em 100% em vez de removê-las, preservando
+o restante da informação dessas universidades. O modelo inicial é então ajustado com as 17 variáveis
+explicativas candidatas disponíveis na base (`Private` e as 16 variáveis numéricas restantes),
+conforme descrito na Metodologia.
 
 ```{python}
 #| label: tbl-modelo-inicial
-#| tbl-cap: "Estimativas do modelo inicial."
-#| eval: false
-# Espaço reservado para o ajuste do modelo inicial (Vinicius).
-# Exemplo de estrutura esperada:
-# modelo1 = smf.ols("Apps ~ Accept + Enroll + ...", data=dados).fit()
-# modelo1.summary2().tables[1].round(4)
+#| tbl-cap: "Estimativas do modelo inicial, com todas as variáveis explicativas candidatas."
+dados["Grad.Rate"] = dados["Grad.Rate"].clip(upper=100)
+dados["PhD"] = dados["PhD"].clip(upper=100)
+
+preditoras_iniciais = [
+    "Private", "Accept", "Enroll", "Top10perc", "Top25perc", "F.Undergrad",
+    "P.Undergrad", "Outstate", "Room.Board", "Books", "Personal", "PhD",
+    "Terminal", "S.F.Ratio", "perc.alumni", "Expend", "Grad.Rate",
+]
+
+def ajustar_modelo(preditoras):
+    formula = "Apps ~ " + " + ".join(f'Q("{v}")' for v in preditoras)
+    return smf.ols(formula, data=dados).fit()
+
+def nome_termo(termo):
+    return termo.replace('Q("', "").replace('")', "").replace("[T.Yes]", ": Yes")
+
+def tabela_coeficientes(modelo, digitos=4):
+    tab = pd.DataFrame({
+        "Termo": [nome_termo(t) for t in modelo.params.index],
+        "Estimativa": modelo.params.values,
+        "Erro Padrão": modelo.bse.values,
+        "Estatística t": modelo.tvalues.values,
+        "p-valor": modelo.pvalues.values,
+    })
+    return tabela(tab, digitos=digitos)
+
+modelo_inicial = ajustar_modelo(preditoras_iniciais)
+tabela_coeficientes(modelo_inicial)
 ```
+
+O ajuste é bom (R² = `{python} float(round(modelo_inicial.rsquared, 3))`, R² ajustado =
+`{python} float(round(modelo_inicial.rsquared_adj, 3))`), com a maior parte dos coeficientes
+estatisticamente significante. `Accept` tem o efeito mais evidente sobre `Apps`, coerente com a alta
+correlação já observada na Tabela -@tbl-corr-apps. O sinal negativo de `Private: Yes` é consistente
+com a análise descritiva: a mediana de candidaturas já era menor entre as privadas do que entre as
+públicas (Figura -@fig-boxplot-apps-private), e o modelo múltiplo mostra que essa diferença persiste
+mesmo controlando pelas demais características institucionais, incluindo indicadores de porte
+(`Enroll`, `F.Undergrad`). Já `Top10perc` e `Top25perc` têm sinais opostos (positivo e negativo,
+respectivamente) apesar de medirem conceitos semelhantes; isso ocorre porque as duas variáveis são
+fortemente correlacionadas entre si (r = 0,89), de modo que o coeficiente de `Top25perc` passa a
+capturar principalmente o efeito incremental de estar entre os 10% e 25% melhores do ensino médio,
+uma vez fixado o percentual no top 10% — um padrão de supressão comum entre preditores correlacionados
+que não exige VIF acima de 10 para se manifestar, e que reaparece no modelo final, retomado adiante.
 
 ## Multicolinearidade (VIF)
 
-> **[Seção a ser desenvolvida por Vinicius.]** Deve calcular e apresentar o VIF de cada variável
-> explicativa do modelo inicial (a função utilitária `vif_manual` já está definida no bloco de
-> configuração), discutindo quais variáveis apresentam VIF acima do limiar de referência (10) e as
-> possíveis causas (por exemplo, variáveis de tamanho da instituição correlacionadas entre si,
-> como observado na análise de correlação).
+A Tabela -@tbl-vif-inicial apresenta o VIF de cada variável explicativa do modelo inicial (com
+`Private` codificada como indicadora binária para o cálculo).
 
 ```{python}
 #| label: tbl-vif-inicial
 #| tbl-cap: "Fator de inflação de variância (VIF) das variáveis do modelo inicial."
-#| eval: false
-# Espaço reservado para o cálculo do VIF (Vinicius).
-# Exemplo de estrutura esperada:
-# vif_manual(dados[["Accept", "Enroll", ...]]).rename("VIF").round(2).to_frame()
+X_vif_inicial = dados[preditoras_iniciais].copy()
+X_vif_inicial["Private"] = (X_vif_inicial["Private"] == "Yes").astype(int)
+vif_inicial = vif_manual(X_vif_inicial).sort_values(ascending=False)
+tabela(vif_inicial.rename("VIF").reset_index().rename(columns={"index": "Variável"}), digitos=2)
 ```
+
+Há **multicolinearidade severa**: `{python} vif_inicial.index[0]` (VIF =
+`{python} float(round(vif_inicial.iloc[0], 2))`) e `{python} vif_inicial.index[1]` (VIF =
+`{python} float(round(vif_inicial.iloc[1], 2))`) estão muito acima do limiar de referência de 10.
+Ambas são indicadores do porte da instituição, fortemente correlacionados entre si e com `Accept`,
+como já sugerido pela matriz de correlação (Figura -@fig-corr-heatmap). As demais variáveis
+apresentam VIF abaixo de 10, de modo que a multicolinearidade relevante se concentra nesse pequeno
+grupo de indicadores de tamanho.
 
 ## Seleção do modelo final
 
-> **[Seção a ser desenvolvida por Vinicius.]** Deve comparar modelos candidatos (retirando
-> variáveis colineares identificadas na seção anterior) por AIC, BIC e teste F, justificando a
-> escolha do modelo final que será utilizado nas Seções de Diagnóstico e Previsões.
+O VIF é usado como critério de admissibilidade: modelos com VIF máximo acima de 10 são descartados
+antes de qualquer comparação por AIC ou BIC, pois o AIC, isoladamente, não penaliza a redundância
+entre preditores — apenas a quantidade de parâmetros e o ajuste. Comparamos três modelos: o modelo
+completo, mantido na Tabela -@tbl-selecao-final apenas como referência (é inadmissível pelo critério
+de VIF); o modelo sem `Enroll`, que já resolve a multicolinearidade severa; e um modelo final obtido
+por eliminação *stepwise* backward baseada em AIC a partir do modelo sem `Enroll`, removendo
+iterativamente a variável cuja exclusão mais reduzisse o AIC, até que nenhuma remoção adicional o
+diminuísse.
 
 ```{python}
 #| label: tbl-selecao-final
-#| tbl-cap: "Comparação dos modelos candidatos: ajuste, AIC e BIC."
-#| eval: false
-# Espaço reservado para a seleção do modelo final (Vinicius).
+#| tbl-cap: "Comparação dos modelos candidatos: ajuste, multicolinearidade e critérios de informação."
+def vif_maximo(preditoras):
+    X = dados[preditoras].copy()
+    X["Private"] = (X["Private"] == "Yes").astype(int)
+    return vif_manual(X).max()
+
+preditoras_sem_enroll = [v for v in preditoras_iniciais if v != "Enroll"]
+modelo_sem_enroll = ajustar_modelo(preditoras_sem_enroll)
+
+preditoras_stepwise = list(preditoras_sem_enroll)
+modelo_atual = ajustar_modelo(preditoras_stepwise)
+melhorou = True
+while melhorou and len(preditoras_stepwise) > 1:
+    melhorou = False
+    melhor_aic = modelo_atual.aic
+    variavel_a_remover = None
+    for v in preditoras_stepwise:
+        candidata = [x for x in preditoras_stepwise if x != v]
+        aic_candidata = ajustar_modelo(candidata).aic
+        if aic_candidata < melhor_aic:
+            melhor_aic = aic_candidata
+            variavel_a_remover = v
+    if variavel_a_remover is not None:
+        preditoras_stepwise.remove(variavel_a_remover)
+        modelo_atual = ajustar_modelo(preditoras_stepwise)
+        melhorou = True
+
+modelo_final = modelo_atual
+removidas_stepwise = [v for v in preditoras_sem_enroll if v not in preditoras_stepwise]
+lista_finais_str = ", ".join(preditoras_stepwise[:-1]) + " e " + preditoras_stepwise[-1]
+lista_removidas_str = ", ".join(removidas_stepwise[:-1]) + " e " + removidas_stepwise[-1]
+
+comparacao_modelos = pd.DataFrame({
+    "Modelo": ["Completo (todas as variáveis)", "Sem Enroll", "Final (stepwise/AIC)"],
+    "R²": [modelo_inicial.rsquared, modelo_sem_enroll.rsquared, modelo_final.rsquared],
+    "R² ajustado": [modelo_inicial.rsquared_adj, modelo_sem_enroll.rsquared_adj, modelo_final.rsquared_adj],
+    "VIF máximo": [vif_maximo(preditoras_iniciais), vif_maximo(preditoras_sem_enroll), vif_maximo(preditoras_stepwise)],
+    "AIC": [modelo_inicial.aic, modelo_sem_enroll.aic, modelo_final.aic],
+    "BIC": [modelo_inicial.bic, modelo_sem_enroll.bic, modelo_final.bic],
+})
+tabela(comparacao_modelos, digitos=3)
 ```
+
+Note que o modelo completo tem o menor AIC da comparação; isso não o torna a escolha adequada, pois
+seu VIF máximo (`{python} float(round(vif_maximo(preditoras_iniciais), 3))`) viola o limiar de
+referência e reflete, em boa parte, o ganho artificial de ajuste proporcionado pela redundância entre
+`Enroll` e `F.Undergrad` — por isso ele é excluído da disputa antes da comparação por AIC. Já entre os
+modelos com VIF admissível, a remoção de `Enroll` reduz o VIF máximo de
+`{python} float(round(vif_maximo(preditoras_iniciais), 3))` para
+`{python} float(round(vif_maximo(preditoras_sem_enroll), 3))`, com perda mínima de ajuste (R² de
+`{python} float(round(modelo_inicial.rsquared, 3))` para
+`{python} float(round(modelo_sem_enroll.rsquared, 3))`). A eliminação *stepwise* remove, adicionalmente,
+`{python} lista_removidas_str` (variáveis não significantes ou pouco informativas), resultando no
+modelo final com `{python} len(preditoras_stepwise)` variáveis explicativas
+(`{python} lista_finais_str`) e VIF máximo de
+`{python} float(round(vif_maximo(preditoras_stepwise), 3))`.
+
+```{python}
+#| label: tbl-modelo-final-coef
+#| tbl-cap: "Estimativas do modelo final selecionado."
+tabela_coeficientes(modelo_final)
+```
+
+Duas mudanças na Tabela -@tbl-modelo-final-coef confirmam que a multicolinearidade do modelo inicial
+distorcia as estimativas. Primeiro, o coeficiente de `F.Undergrad` muda de sinal: era positivo e não
+significante no modelo inicial (`{python} float(round(modelo_inicial.params["Q(\"F.Undergrad\")"], 4))`,
+p = `{python} float(round(modelo_inicial.pvalues["Q(\"F.Undergrad\")"], 4))`) e passa a negativo e
+significante no modelo final (`{python} float(round(modelo_final.params["Q(\"F.Undergrad\")"], 4))`,
+p = `{python} float(round(modelo_final.pvalues["Q(\"F.Undergrad\")"], 4))`), justamente após a remoção
+de `Enroll`, sua variável mais colinear. Segundo, o padrão de sinais opostos entre `Top10perc` e
+`Top25perc` discutido na seção anterior persiste no modelo final, o que é esperado: a correlação entre
+as duas variáveis (r = 0,89) não é eliminada pela remoção de `Enroll`, já que o par não está relacionado
+ao porte da instituição.
+
+O modelo final pode ser escrito, de forma compacta, como
+
+$$
+\text{Apps}_i = \beta_0 + \sum_{j} \beta_j\, x_{ij} + \varepsilon_i,
+$$
+
+em que os $x_{ij}$ correspondem às `{python} len(preditoras_stepwise)` variáveis listadas na Tabela
+-@tbl-modelo-final-coef.
+
+```{python}
+#| label: tbl-teste-f-final
+#| tbl-cap: "Teste F comparando o modelo final (aninhado) ao modelo completo."
+teste_f = anova_lm(modelo_final, modelo_inicial)
+tabela(teste_f.reset_index().rename(columns={"index": "Modelo"}), digitos=4)
+```
+
+O teste F que compara o modelo final (aninhado) ao completo é estatisticamente significante
+(F = `{python} float(round(teste_f["F"].iloc[1], 4))`, p =
+`{python} float(round(teste_f["Pr(>F)"].iloc[1], 4))`); no entanto, com uma amostra de
+`{python} int(modelo_inicial.nobs)` observações, mesmo diferenças de ajuste pequenas tendem a ser
+detectadas como significantes. A diferença prática em R² entre os dois modelos é pequena
+(`{python} float(round(modelo_inicial.rsquared - modelo_final.rsquared, 3))`), o BIC do modelo final é
+menor que o do completo (`{python} float(round(modelo_final.bic, 3))` contra
+`{python} float(round(modelo_inicial.bic, 3))`), e a multicolinearidade severa é eliminada. Por esses
+motivos, adotamos o **modelo final** para as Seções de Diagnóstico e Previsões.
 
 ## Diagnóstico dos pressupostos
 
