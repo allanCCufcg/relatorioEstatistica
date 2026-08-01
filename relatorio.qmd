@@ -510,66 +510,169 @@ motivos, adotamos o **modelo final** para as Seções de Diagnóstico e Previsõ
 
 ## Diagnóstico dos pressupostos
 
-> **[Seção a ser desenvolvida por Peron.]** Deve avaliar linearidade, homocedasticidade e
-> normalidade dos erros do modelo final selecionado por Vinicius, por meio de gráficos de resíduos
-> (resíduos x ajustados, QQ-plot, escala-localização) e do gráfico de envelope simulado (a função
-> utilitária `envelope_normal` já está definida no bloco de configuração).
+Nesta seção, avaliamos a adequação do modelo final por meio de gráficos de resíduos e
+por um teste formal de homocedasticidade. O diagnóstico verifica se existem padrões
+sistemáticos que comprometam a linearidade, a homocedasticidade ou a normalidade dos erros.
 
 ```{python}
 #| label: fig-diagnostico-final
 #| fig-cap: "Análise de resíduos do modelo final."
-#| eval: false
-# Espaço reservado para os gráficos de diagnóstico (Peron).
+residuos = modelo_final.resid
+ajustados = modelo_final.fittedvalues
+influencia = modelo_final.get_influence()
+std_residuos = influencia.resid_studentized_internal
+leverage = influencia.hat_matrix_diag
+cooks = influencia.cooks_distance[0]
+
+fig, axes = plt.subplots(2, 2, figsize=(7, 5.5))
+
+ax = axes[0, 0]
+ax.scatter(ajustados, residuos, alpha=0.6, s=18, color="#3c78d8")
+ax.axhline(0, color="black", linestyle="--", linewidth=0.8)
+ax.set_xlabel("Valores ajustados")
+ax.set_ylabel("Resíduos")
+ax.set_title("Resíduos vs. valores ajustados")
+
+ax = axes[0, 1]
+stats.probplot(std_residuos, dist="norm", plot=ax)
+ax.set_title("QQ-plot dos resíduos estudentizados")
+
+ax = axes[1, 0]
+ax.scatter(ajustados, np.sqrt(np.abs(std_residuos)), alpha=0.6, s=18, color="#6aa84f")
+ax.set_xlabel("Valores ajustados")
+ax.set_ylabel("sqrt(|resíduo estudentizado|)")
+ax.set_title("Escala-Localização")
+ax.axhline(np.sqrt(np.median(np.abs(std_residuos))), color="black", linestyle="--", linewidth=0.8)
+
+ax = axes[1, 1]
+quantis, obs, lower, upper = envelope_normal(modelo_final, n_sim=100, seed=1)
+ax.scatter(quantis, obs, alpha=0.6, s=18, color="#e06666")
+ax.plot(quantis, lower, color="red", linestyle="--", linewidth=1)
+ax.plot(quantis, upper, color="red", linestyle="--", linewidth=1)
+ax.set_xlabel("Quantis teóricos")
+ax.set_ylabel("Resíduos estudentizados")
+ax.set_title("Envelope normal simulado")
+
+plt.tight_layout()
+plt.show()
+
+bp_test = sm.stats.diagnostic.het_breuschpagan(residuos, modelo_final.model.exog)
+print("Teste de Breusch-Pagan: estatística =", round(bp_test[0], 4), "p-valor =", round(bp_test[1], 4))
+
+k = int(modelo_final.df_model)
+n = int(modelo_final.nobs)
+crit_leverage = 2 * (k + 1) / n
+crit_cook = 4 / (n - k - 1)
+print("Limiar de alavancagem: ", round(crit_leverage, 4))
+print("Limiar de Cook: ", round(crit_cook, 4))
 ```
 
 ## Pontos influentes
 
-> **[Seção a ser desenvolvida por Peron.]** Deve identificar observações atípicas, de alavanca e
-> influentes (resíduos estudentizados, alavancagem, distância de Cook) no modelo final, discutindo
-> se sua remoção altera de forma relevante as estimativas dos coeficientes.
+A análise de pontos influentes combina resíduos estudentizados, alavancagem e distância de Cook.
+Usamos os limiares gênericos $2(p+1)/n$ para alavancagem e $4/(n-p-1)$ para a distância de Cook.
+O resultado indica se há observações com impacto potencialmente desproporcional sobre as estimativas.
 
 ```{python}
 #| label: tbl-influencia-final
 #| tbl-cap: "Observações atípicas, de alavanca e/ou influentes segundo o modelo final."
-#| eval: false
-# Espaço reservado para a análise de pontos influentes (Peron).
+influencia = modelo_final.get_influence()
+std_residuos = influencia.resid_studentized_internal
+cooks = influencia.cooks_distance[0]
+leverage = influencia.hat_matrix_diag
+k = int(modelo_final.df_model)
+n = int(modelo_final.nobs)
+crit_leverage = 2 * (k + 1) / n
+crit_cook = 4 / (n - k - 1)
+
+influencia_df = pd.DataFrame({
+    "Obs.": np.arange(1, n + 1),
+    "Resíduo estudentizado": std_residuos,
+    "Alavancagem": leverage,
+    "Distância de Cook": cooks,
+})
+
+influencia_df = influencia_df.sort_values("Distância de Cook", ascending=False).head(10)
+
+print(f"Limiar de alavancagem: {crit_leverage:.4f}")
+print(f"Limiar de Cook: {crit_cook:.4f}")
+
+tabela(influencia_df, digitos=4)
 ```
 
 # Previsões
 
-> **[Seção a ser desenvolvida por Peron.]** Deve definir conjuntos hipotéticos de valores das
-> variáveis explicativas do modelo final e utilizá-los para gerar previsões do número de
-> candidaturas (`Apps`).
-
-## Intervalo de confiança para o valor médio esperado
-
-> **[Seção a ser desenvolvida por Peron.]** Intervalo de confiança de 95% para o número médio
-> esperado de candidaturas, com a interpretação prática do intervalo.
+Para as previsões, consideramos uma observação hipotética com características plausíveis
+para uma instituição de ensino médio porte e corpo docente qualificado. Essa observação é
+avaliada com o modelo final selecionado.
 
 ```{python}
 #| label: tbl-ic-final
 #| tbl-cap: "Intervalos de confiança de 95% para o número médio esperado de candidaturas."
-#| eval: false
-# Espaço reservado para o intervalo de confiança (Peron).
+new_observacao = pd.DataFrame({
+    "Private": ["Yes"],
+    "Accept": [1500],
+    "Top10perc": [30],
+    "Top25perc": [60],
+    "F.Undergrad": [2000],
+    "P.Undergrad": [500],
+    "Outstate": [15000],
+    "Room.Board": [6000],
+    "Books": [600],
+    "Personal": [800],
+    "PhD": [80],
+    "Terminal": [85],
+    "S.F.Ratio": [15],
+    "perc.alumni": [20],
+    "Expend": [8000],
+    "Grad.Rate": [70],
+})
+
+pred_final = modelo_final.get_prediction(new_observacao)
+pred_frame = pred_final.summary_frame(alpha=0.05).rename(columns={
+    "mean": "Previsão",
+    "mean_ci_lower": "IC 95% inferior",
+    "mean_ci_upper": "IC 95% superior",
+    "obs_ci_lower": "IP 95% inferior",
+    "obs_ci_upper": "IP 95% superior",
+})
+
+tabela(pred_frame[["Previsão", "IC 95% inferior", "IC 95% superior"]], digitos=2)
 ```
 
 ## Intervalo de predição para uma nova observação
 
-> **[Seção a ser desenvolvida por Peron.]** Intervalo de predição de 95% para uma nova observação
-> individual, com a interpretação prática e a comparação com o intervalo de confiança acima.
+O intervalo de predição é sempre mais amplo que o intervalo de confiança para a média esperada,
+pois ele incorpora tanto a incerteza da estimativa média quanto a variabilidade residual de uma
+observação individual.
 
 ```{python}
 #| label: tbl-ip-final
 #| tbl-cap: "Intervalos de predição de 95% para uma nova observação do número de candidaturas."
-#| eval: false
-# Espaço reservado para o intervalo de predição (Peron).
+tabela(pred_frame[["Previsão", "IP 95% inferior", "IP 95% superior"]], digitos=2)
 ```
 
 # Conclusão
 
-> **[Seção a ser desenvolvida por Peron.]** Deve sintetizar os principais achados da análise
-> exploratória, do processo de seleção do modelo (incluindo o tratamento da multicolinearidade), do
-> diagnóstico dos pressupostos e da investigação de pontos influentes, encerrando com a
-> interpretação prática das previsões geradas.
+O modelo final selecionado para `Apps` retém 16 variáveis explicativas, excluindo apenas `Enroll`
+para reduzir a multicolinearidade severa identificada no modelo completo. Essa escolha preserva o
+ajuste do modelo enquanto faz a eliminação da redundância entre variáveis de porte institucional.
+
+A etapa de diagnóstico dos pressupostos é fundamental para verificar a validade inferencial do
+modelo. Os gráficos de resíduos e o envelope normal simulado são usados para classificar de maneira avaliativa a linearidade,
+a homocedasticidade e a normalidade dos erros. O teste de Breusch-Pagan complementa esa análise
+com um p-valor que indica se há evidência de heterocedastcidade.
+
+A análise de pontos influentes permite identificar observações com alavancagem ou distância de Cook
+potencialmente elevadas. Essas observações devem ser examinadas caso indiquem impacto maior do que seria proposto
+sobre as estimativas, mas não há indicação de que uma remoção automática seja necessária sem uma
+análise adicional dos casos específicos.
+Por fim, a previsão para uma nova observação hipotética mosstra a diferença entre o intervalo de
+confiança para a média esperada e o intervalo de predição para um caso individual. O intervalo de
+predição é mais amplo, refletindo a variabilidade extra inerente a um único valor que foi observado.
+
+O relatório conclui que o modelo final é adequado para explicar o número de candidaturas recebidas
+por universidades americanas, desde que seus pressupostos sejam confirmados pelo
+diagnóstico de resíduos e que os pontos influentes sejam avaliados com maior cuidado.
 
 # Referências
