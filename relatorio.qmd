@@ -16,10 +16,10 @@ address:
   - code: "1"
     address: "Departamento de Ciência da Computação - UFCG"
 abstract: |
-  Analisamos a base `College`, composta por 777 universidades americanas, sob a ótica de um
+  Analisamos a base `College`, composta por 777 universidades americanas, sob a otica de um
   modelo de regressão linear múltipla, utilizando o número de candidaturas recebidas (`Apps`)
-  como variável resposta. A etapa exploratória caracteriza a base, avalia a qualidade dos dados
-  e investiga a distribuição da resposta, correlações, dispersões e possíveis valores atípicos
+  como variavel resposta. A etapa exploratória caracteriza a base, avalia a qualidade dos dados
+  e investiga a distribuição da resposta, correlações, dispersões e possiveis valores atípicos
   entre as variáveis explicativas candidatas. Em seguida, um modelo inicial é ajustado, sua
   multicolinearidade é avaliada via VIF e um modelo final é selecionado por critérios de
   informação (AIC/BIC) e testes F. Por fim, os pressupostos do modelo selecionado são
@@ -93,7 +93,7 @@ def envelope_normal(modelo, n_sim=100, seed=1):
 # Introdução
 
 Instituições de ensino superior recebem volumes bastante diferentes de candidaturas. Compreender
-como as características das universidades se associam a esse volume pode apoiar a comparação entre
+como as caracteristicas das universidades se associam a esse volume pode apoiar a comparação entre
 instituições e a elaboração de previsões. Neste relatório, estudamos a base `College`, composta por
 universidades americanas, com o objetivo de construir um modelo de regressão linear múltipla
 parcimonioso e adequado para explicar o número de candidaturas recebidas por uma instituição.
@@ -101,7 +101,7 @@ parcimonioso e adequado para explicar o número de candidaturas recebidas por um
 A variável resposta é `Apps`, o número de candidaturas (inscrições) recebidas pela universidade. As
 variáveis explicativas candidatas descrevem o tipo de instituição (privada ou pública), a
 quantidade de alunos, indicadores do perfil acadêmico dos ingressantes, custos, formação do corpo
-docente, gastos institucionais e taxa de graduação. O restante do relatório está organizado da
+docente, gastos institucionais e taxa de graduação. O restante do relatório esta organizado da
 seguinte forma: a Seção de Metodologia descreve as técnicas empregadas; a Seção de Resultados
 apresenta a análise exploratória da base, o ajuste e a seleção do modelo, e o diagnóstico dos
 pressupostos; por fim, a Seção de Previsões ilustra o uso do modelo final para estimar o número de
@@ -114,7 +114,7 @@ candidaturas de novas observações hipotéticas.
 Ajustamos inicialmente um modelo com as variáveis explicativas candidatas disponíveis na base.
 Como diversas dessas variáveis (por exemplo, indicadores de tamanho da instituição e de custos)
 tendem a ser correlacionadas entre si, avaliamos a multicolinearidade por meio do fator de inflação
-de variância (VIF), usando como referência o limiar informal de 10 [@Kutner2004]. A seleção do
+de variância (VIF), usando como referencia o limiar informal de 10 [@Kutner2004]. A seleção do
 modelo final combina os critérios AIC [@Akaike1974] e BIC [@Schwarz1978], além de testes F
 aninhados entre modelos candidatos.
 
@@ -122,7 +122,7 @@ aninhados entre modelos candidatos.
 
 Os pressupostos de linearidade, homocedasticidade e normalidade dos erros são avaliados por meio de
 gráficos de resíduos e de um envelope simulado [@CookWeisberg1982]. Pontos atípicos, de alavanca e
-influentes são identificados via resíduos estudentizados, alavancagem e distância de Cook
+influentes são identificados via resíduos estudentizados, alavancagem e distancia de Cook
 [@Cook1977].
 
 ## Inferência preditiva
@@ -168,7 +168,7 @@ tabela(dicionario, digitos=0)
 
 Uma verificação dos tipos de dado e da presença de valores ausentes mostra que não há valores
 ausentes em nenhuma das `{python} int(dados.shape[1])` variáveis. As variáveis de contagem, custos e
-percentuais também não apresentam valores negativos; portanto, não há indício imediato de erro de
+percentuais também não apresentam valores negativos; portanto, nao há indício imediato de erro de
 digitação. A variável `Grad.Rate`, no entanto, merece atenção: há
 `{python} int((dados['Grad.Rate'] > 100).sum())` universidade(s) com taxa de graduação acima de 100%,
 valor tecnicamente impossível.
@@ -295,7 +295,7 @@ lineares que exigiriam transformação nesta etapa exploratória.
 
 ```{python}
 #| label: tbl-outliers
-#| tbl-cap: "Contagem de valores atípicos (regra de 1,5×IQR) em Apps e nas variáveis mais correlacionadas com Apps."
+#| tbl-cap: "Contagem de valores atípicos (regra de 1,5x IQR) em Apps e nas variáveis mais correlacionadas com Apps."
 def contagem_outliers_iqr(serie):
     q1, q3 = serie.quantile([0.25, 0.75])
     iqr = q3 - q1
@@ -305,12 +305,12 @@ def contagem_outliers_iqr(serie):
 variaveis_interesse = ["Apps"] + list(top4)
 tab_outliers = pd.DataFrame({
     "Variável": variaveis_interesse,
-    "Nº de outliers (regra 1,5×IQR)": [contagem_outliers_iqr(dados[v]) for v in variaveis_interesse],
+    "Número de outliers (regra 1,5x IQR)": [contagem_outliers_iqr(dados[v]) for v in variaveis_interesse],
 })
 tabela(tab_outliers, digitos=0)
 ```
 
-A regra de 1,5×IQR identifica um número não desprezível de valores atípicos em `Apps` e em
+A regra de 1,5x IQR identifica um número não desprezível de valores atípicos em `Apps` e em
 variáveis fortemente associadas a ela, consistente com a assimetria à direita observada na Figura
 -@fig-distribuicao-apps. Esses casos não são removidos nesta etapa exploratória, mas devem ser
 reavaliados como possíveis pontos de alavanca ou influentes durante o diagnóstico do modelo final.
@@ -320,7 +320,7 @@ reavaliados como possíveis pontos de alavanca ou influentes durante o diagnóst
 Antes do ajuste, tratamos dois valores fisicamente impossíveis: o `Grad.Rate` acima de 100%
 identificado na Tabela -@tbl-gradrate-outlier e uma universidade com `PhD` (percentual do corpo
 docente com doutorado) igual a 103%, que não havia sido sinalizada na verificação de qualidade dos
-dados apesar de seguir o mesmo critério. Em ambos os casos trata-se de um único caso e o valor máximo
+dados apesar de seguir o mesmo critério. Em ambos os casos trata-se de um unico caso e o valor máximo
 teoricamente possível é 100%; truncamos as duas observações em 100% em vez de removê-las, preservando
 o restante da informação dessas universidades. O modelo inicial é então ajustado com as 17 variáveis
 explicativas candidatas disponíveis na base (`Private` e as 16 variáveis numéricas restantes),
@@ -359,7 +359,7 @@ modelo_inicial = ajustar_modelo(preditoras_iniciais)
 tabela_coeficientes(modelo_inicial)
 ```
 
-O ajuste é bom (R² = `{python} float(round(modelo_inicial.rsquared, 3))`, R² ajustado =
+O ajuste, é bom ($R^2$ = `{python} float(round(modelo_inicial.rsquared, 3))`, $R^2$ ajustado =
 `{python} float(round(modelo_inicial.rsquared_adj, 3))`), com a maior parte dos coeficientes
 estatisticamente significante. `Accept` tem o efeito mais evidente sobre `Apps`, coerente com a alta
 correlação já observada na Tabela -@tbl-corr-apps. O sinal negativo de `Private: Yes` é consistente
@@ -398,7 +398,7 @@ grupo de indicadores de tamanho.
 ## Seleção do modelo final
 
 O VIF é usado como critério de admissibilidade: modelos com VIF máximo acima de 10 são descartados
-antes de qualquer comparação por AIC ou BIC, pois o AIC, isoladamente, não penaliza a redundância
+antes de qualquer comparação por AIC ou BIC, pois o AIC, isoladamente, nao penaliza a redundância
 entre preditores — apenas a quantidade de parâmetros e o ajuste. Comparamos três modelos: o modelo
 completo, mantido na Tabela -@tbl-selecao-final apenas como referência (é inadmissível pelo critério
 de VIF); o modelo sem `Enroll`, que já resolve a multicolinearidade severa; e um modelo final obtido
@@ -442,8 +442,8 @@ lista_removidas_str = ", ".join(removidas_stepwise[:-1]) + " e " + removidas_ste
 
 comparacao_modelos = pd.DataFrame({
     "Modelo": ["Completo (todas as variáveis)", "Sem Enroll", "Final (stepwise/AIC)"],
-    "R²": [modelo_inicial.rsquared, modelo_sem_enroll.rsquared, modelo_final.rsquared],
-    "R² ajustado": [modelo_inicial.rsquared_adj, modelo_sem_enroll.rsquared_adj, modelo_final.rsquared_adj],
+    "$R^2$": [modelo_inicial.rsquared, modelo_sem_enroll.rsquared, modelo_final.rsquared],
+    "$R^2$ ajustado": [modelo_inicial.rsquared_adj, modelo_sem_enroll.rsquared_adj, modelo_final.rsquared_adj],
     "VIF máximo": [vif_maximo(preditoras_iniciais), vif_maximo(preditoras_sem_enroll), vif_maximo(preditoras_stepwise)],
     "AIC": [modelo_inicial.aic, modelo_sem_enroll.aic, modelo_final.aic],
     "BIC": [modelo_inicial.bic, modelo_sem_enroll.bic, modelo_final.bic],
@@ -457,7 +457,7 @@ referência e reflete, em boa parte, o ganho artificial de ajuste proporcionado 
 `Enroll` e `F.Undergrad` — por isso ele é excluído da disputa antes da comparação por AIC. Já entre os
 modelos com VIF admissível, a remoção de `Enroll` reduz o VIF máximo de
 `{python} float(round(vif_maximo(preditoras_iniciais), 3))` para
-`{python} float(round(vif_maximo(preditoras_sem_enroll), 3))`, com perda mínima de ajuste (R² de
+`{python} float(round(vif_maximo(preditoras_sem_enroll), 3))`, com perda mínima de ajuste ($R^2$ de
 `{python} float(round(modelo_inicial.rsquared, 3))` para
 `{python} float(round(modelo_sem_enroll.rsquared, 3))`). A eliminação *stepwise* remove, adicionalmente,
 `{python} lista_removidas_str` (variáveis não significantes ou pouco informativas), resultando no
@@ -502,7 +502,7 @@ O teste F que compara o modelo final (aninhado) ao completo é estatisticamente 
 (F = `{python} float(round(teste_f["F"].iloc[1], 4))`, p =
 `{python} float(round(teste_f["Pr(>F)"].iloc[1], 4))`); no entanto, com uma amostra de
 `{python} int(modelo_inicial.nobs)` observações, mesmo diferenças de ajuste pequenas tendem a ser
-detectadas como significantes. A diferença prática em R² entre os dois modelos é pequena
+detectadas como significantes. A diferença prática em $R^2$ entre os dois modelos é pequena
 (`{python} float(round(modelo_inicial.rsquared - modelo_final.rsquared, 3))`), o BIC do modelo final é
 menor que o do completo (`{python} float(round(modelo_final.bic, 3))` contra
 `{python} float(round(modelo_inicial.bic, 3))`), e a multicolinearidade severa é eliminada. Por esses
@@ -510,7 +510,7 @@ motivos, adotamos o **modelo final** para as Seções de Diagnóstico e Previsõ
 
 ## Diagnóstico dos pressupostos
 
-Nesta seção, avaliamos a adequação do modelo final por meio de gráficos de resíduos e
+Nesta seção, avaliamos, a adequação do modelo final por meio de gráficos de resíduos e
 por um teste formal de homocedasticidade. O diagnóstico verifica se existem padrões
 sistemáticos que comprometam a linearidade, a homocedasticidade ou a normalidade dos erros.
 
@@ -567,6 +567,23 @@ print("Limiar de alavancagem: ", round(crit_leverage, 4))
 print("Limiar de Cook: ", round(crit_cook, 4))
 ```
 
+A Figura -@fig-diagnostico-final e o teste de Breusch-Pagan indicam violação de pressupostos do
+modelo final. O gráfico de resíduos vs. valores ajustados mostra dispersão crescente dos resíduos
+para valores ajustados maiores (padrão de "funil"), e o teste de Breusch-Pagan rejeita a hipótese
+nula de homocedasticidade de forma contundente
+(estatística = `{python} float(round(bp_test[0], 4))`, p `{python} "< 0,001" if bp_test[1] < 0.001 else "= " + str(float(round(bp_test[1], 4)))`),
+confirmando **heterocedasticidade**. O QQ-plot e o envelope simulado também mostram desvios
+importantes da normalidade na cauda superior, com vários resíduos estudentizados fora da banda de
+95% do envelope — coerente com a assimetria à direita de `Apps` já identificada na analise
+exploratória (Seção 3.2.1), que uma regressão linear ajustada em escala original não elimina. Já o
+gráfico de resíduos vs. ajustados não sugere padrão sistemático de
+curvatura, de modo que a linearidade não parece seriamente comprometida. Em resumo, os pressupostos
+de homocedasticidade e normalidade **não se sustentam** para o modelo final tal como ajustado; uma
+transformação da resposta (por exemplo, $\log(\text{Apps})$) ou o uso de um modelo linear
+generalizado para contagens (Poisson ou binomial negativa) seriam alternativas naturais para
+corrigir essas violações, mas estão fora do escopo deste relatório, que segue com o modelo linear
+ajustado e sinaliza essa limitação nas conclusões.
+
 ## Pontos influentes
 
 A análise de pontos influentes combina resíduos estudentizados, alavancagem e distância de Cook.
@@ -600,15 +617,61 @@ print(f"Limiar de Cook: {crit_cook:.4f}")
 tabela(influencia_df, digitos=4)
 ```
 
+A observação, com maior distancia de Cook se destaca de forma isolada das demais (uma ordem de
+grandeza acima da segunda colocada), o que justifica investigar diretamente o impacto de sua
+remoção sobre as estimativas do modelo final.
+
+```{python}
+#| label: tbl-influencia-remocao
+#| tbl-cap: "Estimativas do modelo final com e sem a observação mais influente."
+idx_mais_influente = int(np.argmax(cooks))
+dados_sem_influente = dados.drop(index=dados.index[idx_mais_influente])
+modelo_sem_influente = smf.ols(
+    "Apps ~ " + " + ".join(f'Q("{v}")' for v in preditoras_stepwise),
+    data=dados_sem_influente,
+).fit()
+
+comparacao_influente = pd.DataFrame({
+    "Termo": [nome_termo(t) for t in modelo_final.params.index],
+    "Estimativa (com obs.)": modelo_final.params.values,
+    "p-valor (com obs.)": modelo_final.pvalues.values,
+    "Estimativa (sem obs.)": modelo_sem_influente.params.reindex(modelo_final.params.index).values,
+    "p-valor (sem obs.)": modelo_sem_influente.pvalues.reindex(modelo_final.params.index).values,
+})
+
+termos_instaveis = comparacao_influente[
+    np.sign(comparacao_influente["Estimativa (com obs.)"])
+    != np.sign(comparacao_influente["Estimativa (sem obs.)"])
+]["Termo"].tolist()
+
+tabela(comparacao_influente, digitos=4)
+```
+
+Excluir a observação `{python} int(idx_mais_influente) + 1` (a mais influente, com distância de
+Cook = `{python} float(round(cooks[idx_mais_influente], 4))`) altera o intercepto e a maioria dos
+coeficientes de forma perceptível, e o ajuste global pouco se altera ($R^2$ de
+`{python} float(round(modelo_final.rsquared, 3))` para
+`{python} float(round(modelo_sem_influente.rsquared, 3))`). Mais importante: o coeficiente de
+`{python} ", ".join(termos_instaveis)` **muda de sinal** ao remover essa única observação (de
+`{python} float(round(modelo_final.params[[t for t in modelo_final.params.index if nome_termo(t) in termos_instaveis][0]], 4))`
+para
+`{python} float(round(modelo_sem_influente.params[[t for t in modelo_sem_influente.params.index if nome_termo(t) in termos_instaveis][0]], 4))`),
+o que indica que essa estimativa é **instável** e depende fortemente dessa universidade específica —
+consistente com sua alta alavancagem (`{python} float(round(leverage[idx_mais_influente], 4))`,
+muito acima do limiar `{python} float(round(crit_leverage, 4))`). Os demais coeficientes mantêm
+sinal e significância nas duas especificações. Como essa observação não é um erro de digitação (é
+uma universidade real, apenas atípica em porte), optamos por mantê-la na amostra, mas destacamos que
+a magnitude e o sinal do efeito de `F.Undergrad` no modelo final devem ser interpretados com cautela.
+
 # Previsões
 
-Para as previsões, consideramos uma observação hipotética com características plausíveis
+Para as previsões, consideramos uma observação hipotética com caracteristicas plausiveis
 para uma instituição de ensino médio porte e corpo docente qualificado. Essa observação é
 avaliada com o modelo final selecionado.
 
 ```{python}
-#| label: tbl-ic-final
-#| tbl-cap: "Intervalos de confiança de 95% para o número médio esperado de candidaturas."
+#| label: setup-previsao
+#| include: false
 new_observacao = pd.DataFrame({
     "Private": ["Yes"],
     "Accept": [1500],
@@ -636,8 +699,6 @@ pred_frame = pred_final.summary_frame(alpha=0.05).rename(columns={
     "obs_ci_lower": "IP 95% inferior",
     "obs_ci_upper": "IP 95% superior",
 })
-
-tabela(pred_frame[["Previsão", "IC 95% inferior", "IC 95% superior"]], digitos=2)
 ```
 
 ## Intervalo de predição para uma nova observação
@@ -652,27 +713,71 @@ observação individual.
 tabela(pred_frame[["Previsão", "IP 95% inferior", "IP 95% superior"]], digitos=2)
 ```
 
+O limite inferior do intervalo de predição é negativo, o que não tem significado prático para uma
+variável de contagem como `Apps` (o número de candidaturas não pode ser negativo). Esse resultado é
+uma consequência direta da heterocedasticidade e da assimetria à direita da resposta identificadas
+no diagnóstico do modelo (Seção 3.6): a variabilidade residual estimada pelo modelo, assumida
+constante pela regressão linear em escala original, é grande o suficiente para produzir um
+intervalo simétrico que cruza o zero. Na prática, esse limite inferior deveria ser truncado em zero;
+o valor negativo é mantido aqui apenas para reportar fielmente a saída do modelo ajustado.
+
+## Intervalo de confiança para o valor médio esperado
+
+O intervalo de confiança de 95% para o valor médio esperado indica um intervalo plausível
+para a média da resposta (número de candidaturas) em observações com as mesmas
+características da `new_observacao`, considerando apenas a incerteza na estimativa dos
+parâmetros do modelo. Em termos práticos, podemos interpretar esse intervalo como a
+faixa onde esperamos que esteja a média populacional de `Apps` para universidades com
+as características especificadas, com 95% de confiança. O intervalo de predição (seção
+anterior) difere por também incorporar a variabilidade residual de uma observação
+individual, sendo portanto tipicamente mais amplo.
+
+```{python}
+#| label: tbl-ic-final
+#| tbl-cap: "Intervalos de confiança de 95% para o número médio esperado de candidaturas."
+tabela(pred_frame[["Previsão", "IC 95% inferior", "IC 95% superior"]], digitos=2)
+```
+
 # Conclusão
 
-O modelo final selecionado para `Apps` retém 16 variáveis explicativas, excluindo apenas `Enroll`
-para reduzir a multicolinearidade severa identificada no modelo completo. Essa escolha preserva o
-ajuste do modelo enquanto faz a eliminação da redundância entre variáveis de porte institucional.
+O modelo final selecionado para `Apps` retém `{python} len(preditoras_stepwise)` variáveis
+explicativas, obtidas a partir do modelo completo (17 variáveis) pela remoção de `Enroll` — para
+eliminar a multicolinearidade severa com `F.Undergrad` — seguida da eliminação stepwise por AIC, que
+removeu adicionalmente `{python} lista_removidas_str` por não serem significantes ou informativas.
+Essa escolha preserva a quase totalidade do ajuste do modelo completo ($R^2$ de
+`{python} float(round(modelo_inicial.rsquared, 3))` para
+`{python} float(round(modelo_final.rsquared, 3))`) enquanto elimina a redundância entre variáveis de
+porte institucional.
 
-A etapa de diagnóstico dos pressupostos é fundamental para verificar a validade inferencial do
-modelo. Os gráficos de resíduos e o envelope normal simulado são usados para classificar de maneira avaliativa a linearidade,
-a homocedasticidade e a normalidade dos erros. O teste de Breusch-Pagan complementa esa análise
-com um p-valor que indica se há evidência de heterocedastcidade.
+A etapa de diagnóstico dos pressupostos mostrou que o modelo final **viola** homocedasticidade e
+normalidade dos erros: o teste de Breusch-Pagan rejeitou fortemente a homocedasticidade
+(p `{python} "< 0,001" if bp_test[1] < 0.001 else "= " + str(float(round(bp_test[1], 4)))`), e o
+QQ-plot/envelope simulado mostraram cauda superior mais pesada do que a normal, refletindo a
+assimetria à direita de `Apps` observada desde a análise exploratória. A linearidade, por outro
+lado, não parece comprometida. Essas violações nao invalidam as estimativas pontuais dos
+coeficientes (que permanecem não viesadas) mas comprometem a validade dos testes de hipótese, dos
+intervalos de confiança e de predição relatados, que assumem erros homocedásticos e normais.
 
-A análise de pontos influentes permite identificar observações com alavancagem ou distância de Cook
-potencialmente elevadas. Essas observações devem ser examinadas caso indiquem impacto maior do que seria proposto
-sobre as estimativas, mas não há indicação de que uma remoção automática seja necessária sem uma
-análise adicional dos casos específicos.
-Por fim, a previsão para uma nova observação hipotética mosstra a diferença entre o intervalo de
-confiança para a média esperada e o intervalo de predição para um caso individual. O intervalo de
-predição é mais amplo, refletindo a variabilidade extra inerente a um único valor que foi observado.
+A análise de pontos influentes identificou uma observação isolada com distância de Cook muito acima
+das demais. Ao refazer o ajuste sem essa observação, o $R^2$ praticamente não se altera, mas o
+coeficiente de `F.Undergrad` muda de sinal, revelando que essa estimativa específica é instável e
+depende fortemente de uma única universidade de porte atípico; os demais coeficientes mantêm sinal e
+significância. Como não se trata de um erro de dados, a observação foi mantida no modelo final, mas
+o efeito de `F.Undergrad` deve ser interpretado com cautela adicional.
 
-O relatório conclui que o modelo final é adequado para explicar o número de candidaturas recebidas
-por universidades americanas, desde que seus pressupostos sejam confirmados pelo
-diagnóstico de resíduos e que os pontos influentes sejam avaliados com maior cuidado.
+Por fim, a previsão para uma nova observação hipotética mostra a diferença entre o intervalo de
+confiança para a média esperada e o intervalo de predição para um caso individual: o intervalo de
+predição é mais amplo, refletindo a variabilidade extra inerente a um único valor observado, a ponto
+de seu limite inferior cruzar valores negativos — algo sem sentido prático para uma contagem, e mais
+um sintoma da heterocedasticidade diagnosticada.
+
+O relatório, conclui que o modelo final é útil para descrever a associação entre as características
+institucionais e o número de candidaturas recebidas, com boa capacidade explicativa
+($R^2$ = `{python} float(round(modelo_final.rsquared, 3))`), mas que a inferência baseada nele
+(testes, intervalos de confiança e de predição) deve ser interpretada com cautela em razão da
+heterocedasticidade e da não normalidade identificadas no diagnóstico. Uma transformação da
+resposta (por exemplo, $\log(\text{Apps})$) ou um modelo linear generalizado para contagens
+(Poisson ou binomial negativa) são os caminhos naturais para corrigir essas violações em trabalhos
+futuros.
 
 # Referências
